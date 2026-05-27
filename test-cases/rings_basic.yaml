@@ -1,0 +1,357 @@
+# Seed test cases for the Lean Formalization Engine prototype.
+# Each case carries hand-curated mock outputs for every pipeline stage.
+# When a real Lean compiler is wired up, only `compiler_output`,
+# `error_category`, `diagnostic`, and `status` need to be regenerated.
+
+cases:
+
+  - id: integral_domain_zero_product
+    informal: "In an integral domain R, if a * b = 0 then a = 0 or b = 0."
+    domain: ring_theory
+    imports:
+      - Mathlib
+    extracted_objects:
+      - { name: "R", lean: "R : Type*", role: type }
+      - { name: "a", lean: "a : R",     role: element }
+      - { name: "b", lean: "b : R",     role: element }
+    typeclasses:
+      - "[CommRing R]"
+      - "[IsDomain R]"
+    hypotheses:
+      - { lean: "h : a * b = 0", informal: "the product a*b is zero" }
+    conclusion:
+      lean: "a = 0 ∨ b = 0"
+      informal: "either a is zero or b is zero"
+    needed_facts:
+      - { name: "mul_eq_zero", note: "mathlib: a*b = 0 ↔ a = 0 ∨ b = 0 in a NoZeroDivisors structure" }
+    lean_file: lean/Rings/Basic.lean
+    generated_statement: |
+      theorem integral_domain_zero_product
+          {R : Type*} [CommRing R] [IsDomain R] (a b : R)
+          (h : a * b = 0) : a = 0 ∨ b = 0 :=
+    generated_proof: |
+        mul_eq_zero.mp h
+    compiler_output: ""
+    error_category: null
+    diagnostic: |
+      Lean accepts this directly. mathlib's `mul_eq_zero` already
+      packages the integral-domain zero-product property, so the
+      proof is a single rewrite of the iff. No extra hypotheses
+      are needed beyond `[IsDomain R]`.
+    status: SUCCESS
+    next_step: "Generalize the search to find `mul_eq_zero` automatically from the informal phrase 'zero product'."
+    logic_graph:
+      nodes:
+        - { id: "ty_R",    kind: object,        label: "R : Type*" }
+        - { id: "tc_ring", kind: typeclass,     label: "[CommRing R]" }
+        - { id: "tc_dom",  kind: typeclass,     label: "[IsDomain R]" }
+        - { id: "el_a",    kind: object,        label: "a : R" }
+        - { id: "el_b",    kind: object,        label: "b : R" }
+        - { id: "hyp_h",   kind: hypothesis,    label: "h : a * b = 0" }
+        - { id: "fact",    kind: fact,          label: "mul_eq_zero" }
+        - { id: "goal",    kind: conclusion,    label: "a = 0 ∨ b = 0" }
+      edges:
+        - { from: "ty_R",  to: "tc_ring", label: "carries" }
+        - { from: "ty_R",  to: "tc_dom",  label: "carries" }
+        - { from: "tc_ring", to: "tc_dom", label: "extends" }
+        - { from: "ty_R",  to: "el_a",    label: "typed" }
+        - { from: "ty_R",  to: "el_b",    label: "typed" }
+        - { from: "el_a",  to: "hyp_h",   label: "in" }
+        - { from: "el_b",  to: "hyp_h",   label: "in" }
+        - { from: "hyp_h", to: "fact",    label: "feeds" }
+        - { from: "tc_dom", to: "fact",   label: "enables" }
+        - { from: "fact",  to: "goal",    label: "discharges" }
+
+  - id: kernel_is_ideal
+    informal: "The kernel of a ring homomorphism f : R -> S is an ideal of R."
+    domain: ring_theory
+    imports:
+      - Mathlib
+    extracted_objects:
+      - { name: "R", lean: "R : Type*", role: type }
+      - { name: "S", lean: "S : Type*", role: type }
+      - { name: "f", lean: "f : R →+* S", role: morphism }
+    typeclasses:
+      - "[Ring R]"
+      - "[Ring S]"
+    hypotheses: []
+    conclusion:
+      lean: "∃ I : Ideal R, ∀ x, x ∈ I ↔ f x = 0"
+      informal: "there is an ideal whose underlying set is the preimage of {0} under f"
+    needed_facts:
+      - { name: "RingHom.ker",      note: "mathlib already defines the kernel as an Ideal" }
+      - { name: "RingHom.mem_ker",  note: "x ∈ ker f ↔ f x = 0" }
+    lean_file: lean/Rings/Ideals.lean
+    generated_statement: |
+      theorem kernel_is_ideal
+          {R S : Type*} [Ring R] [Ring S] (f : R →+* S) :
+          ∃ I : Ideal R, ∀ x, x ∈ I ↔ f x = 0 :=
+    generated_proof: |
+        ⟨RingHom.ker f, fun x => RingHom.mem_ker⟩
+    compiler_output: |
+      [hint] mathlib already has `RingHom.ker : (R →+* S) → Ideal R`.
+      The existential restatement is redundant; consider exposing
+      the kernel directly as `Ideal R` instead of wrapping it.
+    error_category: theorem_exists_under_different_name
+    diagnostic: |
+      Lean is not rejecting the math. mathlib already records the
+      kernel of a ring homomorphism as a value of type `Ideal R`
+      (`RingHom.ker f`). The informal sentence "the kernel is an
+      ideal" is a *definitional* fact in mathlib, not a theorem to
+      be proved. The engine reformulated the claim as an existential,
+      which compiles but is awkward — a cleaner rendering returns
+      the ideal directly: `def kernel (f : R →+* S) : Ideal R := RingHom.ker f`.
+    status: STATEMENT_SUCCESS
+    next_step: "Teach the extractor to recognise 'X is an ideal/group/ring' as a *definitional* claim, not an existence claim, when mathlib already provides the construction."
+    logic_graph:
+      nodes:
+        - { id: "ty_R",    kind: object,     label: "R : Type*" }
+        - { id: "ty_S",    kind: object,     label: "S : Type*" }
+        - { id: "tc_R",    kind: typeclass,  label: "[Ring R]" }
+        - { id: "tc_S",    kind: typeclass,  label: "[Ring S]" }
+        - { id: "morph_f", kind: object,     label: "f : R →+* S" }
+        - { id: "constr",  kind: construction, label: "Ideal R" }
+        - { id: "fact_ker", kind: fact,      label: "RingHom.ker" }
+        - { id: "fact_mem", kind: fact,      label: "RingHom.mem_ker" }
+        - { id: "goal",    kind: conclusion, label: "∃ I : Ideal R, ker = I" }
+      edges:
+        - { from: "ty_R", to: "tc_R",    label: "carries" }
+        - { from: "ty_S", to: "tc_S",    label: "carries" }
+        - { from: "ty_R", to: "morph_f", label: "domain" }
+        - { from: "ty_S", to: "morph_f", label: "codomain" }
+        - { from: "ty_R", to: "constr",  label: "ambient" }
+        - { from: "morph_f", to: "fact_ker", label: "input" }
+        - { from: "fact_ker", to: "constr",  label: "produces" }
+        - { from: "fact_mem", to: "goal",    label: "characterises" }
+        - { from: "constr", to: "goal",      label: "witness" }
+
+  - id: polynomial_over_id_is_id
+    informal: "If R is an integral domain, then the polynomial ring R[x] is an integral domain."
+    domain: ring_theory
+    imports:
+      - Mathlib
+    extracted_objects:
+      - { name: "R", lean: "R : Type*", role: type }
+    typeclasses:
+      - "[CommRing R]"
+      - "[IsDomain R]"
+    hypotheses: []
+    conclusion:
+      lean: "IsDomain (Polynomial R)"
+      informal: "the type Polynomial R inherits the IsDomain typeclass"
+    needed_facts:
+      - { name: "Polynomial.instIsDomain", note: "mathlib instance: Polynomial of a domain is a domain" }
+      - { name: "inferInstance",           note: "Lean's typeclass synthesis closes the goal" }
+    lean_file: lean/Rings/Polynomial.lean
+    generated_statement: |
+      example {R : Type*} [CommRing R] [IsDomain R] :
+          IsDomain (Polynomial R) :=
+    generated_proof: |
+        inferInstance
+    compiler_output: ""
+    error_category: null
+    diagnostic: |
+      The result is established by typeclass inference. mathlib
+      registers `Polynomial.instIsDomain` so that `IsDomain (Polynomial R)`
+      can be synthesised whenever `[CommRing R] [IsDomain R]` are in
+      scope. If the engine had instead written the claim with only
+      `[Ring R]` (no commutativity or no domain), Lean would have
+      complained — this is a typical "hypothesis too weak" failure
+      that the engine should learn to flag pre-emptively.
+    status: SUCCESS
+    next_step: "Add a 'hypothesis-strength check' stage: before generating Lean, verify that every typeclass required by the target instance is implied by the user's stated hypotheses."
+    logic_graph:
+      nodes:
+        - { id: "ty_R",     kind: object,       label: "R : Type*" }
+        - { id: "tc_ring",  kind: typeclass,    label: "[CommRing R]" }
+        - { id: "tc_dom",   kind: typeclass,    label: "[IsDomain R]" }
+        - { id: "constr",   kind: construction, label: "Polynomial R" }
+        - { id: "fact",     kind: fact,         label: "Polynomial.instIsDomain" }
+        - { id: "goal",     kind: conclusion,   label: "IsDomain (Polynomial R)" }
+      edges:
+        - { from: "ty_R",   to: "tc_ring", label: "carries" }
+        - { from: "ty_R",   to: "tc_dom",  label: "carries" }
+        - { from: "ty_R",   to: "constr",  label: "base" }
+        - { from: "tc_ring", to: "fact",   label: "premise" }
+        - { from: "tc_dom",  to: "fact",   label: "premise" }
+        - { from: "constr",  to: "goal",   label: "subject" }
+        - { from: "fact",    to: "goal",   label: "instance" }
+
+  - id: nilpotent_is_zero_divisor
+    informal: "If a is nonzero and nilpotent in a commutative ring, then a is a zero divisor."
+    domain: ring_theory
+    imports:
+      - Mathlib
+    extracted_objects:
+      - { name: "R", lean: "R : Type*", role: type }
+      - { name: "a", lean: "a : R",     role: element }
+    typeclasses:
+      - "[CommRing R]"
+    hypotheses:
+      - { lean: "hne : a ≠ 0",        informal: "a is nonzero" }
+      - { lean: "hnil : IsNilpotent a", informal: "a is nilpotent: ∃ n, a^n = 0" }
+    conclusion:
+      lean: "∃ b : R, b ≠ 0 ∧ a * b = 0"
+      informal: "there is a nonzero b with a*b = 0"
+    needed_facts:
+      - { name: "Nat.find",  note: "extract the smallest n with a^n = 0" }
+      - { name: "pow_succ",  note: "rewrite a^n = a * a^(n-1)" }
+    lean_file: lean/Rings/Nilpotent.lean
+    generated_statement: |
+      theorem nilpotent_is_zero_divisor
+          {R : Type*} [CommRing R] (a : R)
+          (hne : a ≠ 0) (hnil : IsNilpotent a) :
+          ∃ b : R, b ≠ 0 ∧ a * b = 0 :=
+    generated_proof: |
+        -- canonical proof: minimise n, take b = a^(n-1)
+        sorry
+    compiler_output: |
+      warning: declaration uses 'sorry'
+    error_category: hand_rolled_proof_required
+    diagnostic: |
+      Unlike the earlier cases this one has no single mathlib lemma to
+      invoke. The standard textbook proof: take the smallest n with
+      a^n = 0; since a ≠ 0 we have n ≥ 2; let b = a^(n-1). Then b ≠ 0
+      by minimality of n, and a · b = a^n = 0. So b witnesses that a
+      is a zero divisor.
+    status: PARTIAL
+    next_step: "Add `Nat.find` (or a decreasing-induction tactic skeleton) to the engine's library of recognised proof patterns."
+    logic_graph:
+      nodes:
+        - { id: "ty_R",    kind: object,        label: "R : Type*" }
+        - { id: "tc_ring", kind: typeclass,     label: "[CommRing R]" }
+        - { id: "el_a",    kind: object,        label: "a : R" }
+        - { id: "hyp_ne",  kind: hypothesis,    label: "a ≠ 0" }
+        - { id: "hyp_nil", kind: hypothesis,    label: "IsNilpotent a" }
+        - { id: "n_min",   kind: construction,  label: "n := smallest with a^n = 0" }
+        - { id: "el_b",    kind: construction,  label: "b := a^(n-1)" }
+        - { id: "fact_pow",kind: fact,          label: "pow_succ" }
+        - { id: "fact_min",kind: fact,          label: "Nat.find" }
+        - { id: "goal",    kind: conclusion,    label: "∃ b, b ≠ 0 ∧ a·b = 0" }
+      edges:
+        - { from: "ty_R",     to: "tc_ring", label: "" }
+        - { from: "ty_R",     to: "el_a",    label: "" }
+        - { from: "el_a",     to: "hyp_ne",  label: "" }
+        - { from: "el_a",     to: "hyp_nil", label: "" }
+        - { from: "hyp_nil",  to: "n_min",   label: "minimise" }
+        - { from: "n_min",    to: "el_b",    label: "define" }
+        - { from: "fact_min", to: "el_b",    label: "b ≠ 0" }
+        - { from: "fact_pow", to: "goal",    label: "a·b = a^n = 0" }
+        - { from: "el_b",     to: "goal",    label: "witness" }
+
+  - id: preimage_ideal_is_ideal
+    informal: "The preimage of an ideal under a ring homomorphism is an ideal."
+    domain: ring_theory
+    imports:
+      - Mathlib
+    extracted_objects:
+      - { name: "R", lean: "R : Type*",       role: type }
+      - { name: "S", lean: "S : Type*",       role: type }
+      - { name: "f", lean: "f : R →+* S",     role: morphism }
+      - { name: "J", lean: "J : Ideal S",     role: ideal }
+    typeclasses:
+      - "[Ring R]"
+      - "[Ring S]"
+    hypotheses: []
+    conclusion:
+      lean: "∃ I : Ideal R, ∀ x, x ∈ I ↔ f x ∈ J"
+      informal: "there is an ideal whose underlying set is the preimage of J under f"
+    needed_facts:
+      - { name: "Ideal.comap",     note: "mathlib's comap of an ideal along a ring hom" }
+      - { name: "Ideal.mem_comap", note: "x ∈ comap f J ↔ f x ∈ J" }
+    lean_file: lean/Rings/Ideals.lean
+    generated_statement: |
+      theorem preimage_ideal_is_ideal
+          {R S : Type*} [Ring R] [Ring S] (f : R →+* S) (J : Ideal S) :
+          ∃ I : Ideal R, ∀ x, x ∈ I ↔ f x ∈ J :=
+    generated_proof: |
+        ⟨Ideal.comap f J, fun x => Ideal.mem_comap⟩
+    compiler_output: |
+      [hint] Like the kernel case: mathlib already has `Ideal.comap`
+      returning an `Ideal R` directly; the existential restatement is
+      unnecessary.
+    error_category: theorem_exists_under_different_name
+    diagnostic: |
+      mathlib already records this fact via `Ideal.comap f J : Ideal R`.
+      The existential restatement compiles but is awkward; the cleaner
+      Lean rendering of "the preimage of an ideal is an ideal" is the
+      definition `def preimageIdeal := Ideal.comap f J`. This is the
+      same lesson as the kernel case, generalised: when the informal
+      claim is "X is a Y" and mathlib provides a named construction
+      returning Y, prefer the definitional form.
+    status: STATEMENT_SUCCESS
+    next_step: "Generalise the kernel-case extractor: any 'X is a Y' claim where mathlib has a constructor X : Y should be rendered definitionally."
+    logic_graph:
+      nodes:
+        - { id: "ty_R",       kind: object,       label: "R : Type*" }
+        - { id: "ty_S",       kind: object,       label: "S : Type*" }
+        - { id: "tc_R",       kind: typeclass,    label: "[Ring R]" }
+        - { id: "tc_S",       kind: typeclass,    label: "[Ring S]" }
+        - { id: "morph_f",    kind: object,       label: "f : R →+* S" }
+        - { id: "ideal_J",    kind: object,       label: "J : Ideal S" }
+        - { id: "constr",     kind: construction, label: "Ideal R" }
+        - { id: "fact_comap", kind: fact,         label: "Ideal.comap" }
+        - { id: "fact_mem",   kind: fact,         label: "Ideal.mem_comap" }
+        - { id: "goal",       kind: conclusion,   label: "∃ I : Ideal R, ..." }
+      edges:
+        - { from: "ty_R",       to: "tc_R",       label: "" }
+        - { from: "ty_S",       to: "tc_S",       label: "" }
+        - { from: "ty_R",       to: "morph_f",    label: "domain" }
+        - { from: "ty_S",       to: "morph_f",    label: "codomain" }
+        - { from: "ty_S",       to: "ideal_J",    label: "ambient" }
+        - { from: "morph_f",    to: "fact_comap", label: "input" }
+        - { from: "ideal_J",    to: "fact_comap", label: "input" }
+        - { from: "fact_comap", to: "constr",     label: "produces" }
+        - { from: "fact_mem",   to: "goal",       label: "characterises" }
+        - { from: "constr",     to: "goal",       label: "witness" }
+
+  - id: zmod_unit_iff_coprime
+    informal: "A class in ZMod n is a unit iff it is coprime to n."
+    domain: ring_theory
+    imports:
+      - Mathlib
+    extracted_objects:
+      - { name: "n", lean: "n : ℕ",        role: nat }
+      - { name: "a", lean: "a : ZMod n",   role: element }
+    typeclasses: []
+    hypotheses: []
+    conclusion:
+      lean: "IsUnit a ↔ Nat.Coprime a.val n"
+      informal: "[a] is invertible iff gcd(a, n) = 1"
+    needed_facts:
+      - { name: "ZMod.isUnit_iff_coprime", note: "mathlib lemma packaging both directions" }
+      - { name: "Nat.Coprime.bezout",      note: "Bezout: coprime ↔ ∃ x y, ax + ny = 1" }
+    lean_file: lean/Rings/ZMod.lean
+    generated_statement: |
+      theorem zmod_unit_iff_coprime
+          {n : ℕ} (a : ZMod n) :
+          IsUnit a ↔ Nat.Coprime a.val n :=
+    generated_proof: |
+        ZMod.isUnit_iff_coprime _ _
+    compiler_output: ""
+    error_category: null
+    diagnostic: |
+      Both directions of the iff go through Bezout's identity.
+      Forward: an inverse [b] of [a] gives ab ≡ 1 (mod n), hence
+      ax + ny = 1 with x = b, y = -k for some integer k. By Bezout,
+      gcd(a, n) = 1.
+      Backward: gcd(a, n) = 1 gives ax + ny = 1 by Bezout; reducing
+      mod n, [a][x] = [1], so [x] is an inverse of [a].
+      mathlib bundles this as `ZMod.isUnit_iff_coprime`.
+    status: SUCCESS
+    next_step: "Add a 'biconditional' handler: the prose checker must require evidence of BOTH directions before emitting SUCCESS on iff goals."
+    logic_graph:
+      nodes:
+        - { id: "ty_n",        kind: object,       label: "n : ℕ" }
+        - { id: "ty_zmod",     kind: construction, label: "ZMod n" }
+        - { id: "el_a",        kind: object,       label: "a : ZMod n" }
+        - { id: "fact_bezout", kind: fact,         label: "Bezout" }
+        - { id: "fact_iuc",    kind: fact,         label: "ZMod.isUnit_iff_coprime" }
+        - { id: "goal_fwd",    kind: conclusion,   label: "IsUnit a → Coprime" }
+        - { id: "goal_bwd",    kind: conclusion,   label: "Coprime → IsUnit a" }
+      edges:
+        - { from: "ty_n",        to: "ty_zmod",  label: "modulus" }
+        - { from: "ty_zmod",     to: "el_a",     label: "element of" }
+        - { from: "fact_bezout", to: "fact_iuc", label: "key step" }
+        - { from: "fact_iuc",    to: "goal_fwd", label: "forward" }
+        - { from: "fact_iuc",    to: "goal_bwd", label: "backward" }

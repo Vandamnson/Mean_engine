@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lean Formalization Engine — Prototype</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <script src="https://unpkg.com/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
+</head>
+<body>
+  <header>
+    <div class="title">
+      <h1>Lean Formalization Engine</h1>
+      <p class="subtitle">
+        A guided bridge from informal mathematics to Lean — prototype.
+        Pick a theorem, watch the pipeline, inspect the logic graph.
+      </p>
+    </div>
+    <div class="status-pill" id="status-pill">idle</div>
+  </header>
+
+  <section class="controls">
+    <label for="case-select">Test case:</label>
+    <select id="case-select"></select>
+    <button id="run-btn" class="primary">Run pipeline ▶</button>
+    <button id="reset-btn">Reset</button>
+    <button id="copy-snapshot-btn" title="Copy current case state as markdown — paste it into your Claude (Cowork) chat to ask for a fix.">Copy snapshot</button>
+    <span id="informal" class="informal"></span>
+  </section>
+
+  <main class="layout">
+    <div class="work">
+      <section class="grid">
+        <section class="panel" id="pipeline-panel">
+          <header class="panel-header">
+            <h2>Pipeline workflow</h2>
+            <span class="hint">Stages light up as the engine progresses.</span>
+          </header>
+          <div id="pipeline-graph" class="graph"></div>
+        </section>
+
+        <section class="panel" id="logic-panel">
+          <header class="panel-header">
+            <h2>Logic graph</h2>
+            <span class="hint">Objects, hypotheses, constructions, and the goal.</span>
+          </header>
+          <div id="logic-graph" class="graph"></div>
+          <div class="legend" id="legend"></div>
+        </section>
+      </section>
+
+      <section class="panel output-panel">
+        <header class="panel-header tabs">
+          <h2>Output</h2>
+          <nav class="tab-bar">
+            <button class="tab active" data-tab="lean">Lean code</button>
+            <button class="tab"        data-tab="compile">Compiler output</button>
+            <button class="tab"        data-tab="diagnostic">Diagnostic</button>
+            <button class="tab"        data-tab="trace">Stage trace</button>
+          </nav>
+        </header>
+        <div class="tab-pane active" data-pane="lean">
+          <pre id="lean-pre" class="lean"></pre>
+        </div>
+        <div class="tab-pane" data-pane="compile">
+          <pre id="compile-pre" class="compile"></pre>
+        </div>
+        <div class="tab-pane" data-pane="diagnostic">
+          <div id="diagnostic-block" class="diagnostic"></div>
+          <div id="next-step-block"  class="next-step"></div>
+        </div>
+        <div class="tab-pane" data-pane="trace">
+          <ol id="trace-list" class="trace"></ol>
+        </div>
+      </section>
+    </div>
+
+    <aside class="panel chat-panel" id="chat-panel">
+      <header class="panel-header chat-header">
+        <h2>Claude</h2>
+        <span class="hint" id="chat-model-badge">checking…</span>
+        <button id="chat-reset-btn" class="ghost" title="Clear chat history">New chat</button>
+      </header>
+      <div class="chat-context-bar" id="chat-context-bar">
+        <span class="dot"></span>
+        <span id="chat-context-label">no case selected</span>
+      </div>
+      <div id="chat-messages" class="chat-messages">
+        <div class="chat-msg system">
+          Ask Claude about the current theorem, the generated Lean,
+          mathlib naming, or why the engine produced its diagnostic.
+          The selected test case is sent along as context automatically.
+        </div>
+      </div>
+      <form id="chat-form" class="chat-form" autocomplete="off">
+        <textarea id="chat-input" rows="2"
+                  placeholder="Ask about the current theorem… (Enter to send, Shift+Enter for newline)"></textarea>
+        <button type="submit" id="chat-send-btn" class="primary">Send</button>
+      </form>
+    </aside>
+  </main>
+
+  <footer>
+    <span>MVP · ring theory sandbox · Dummit &amp; Foote test cases</span>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

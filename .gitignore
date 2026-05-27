@@ -1,0 +1,29 @@
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+.python-version
+
+# Local Lean build artifacts
+**/.lake/
+**/lake-manifest.json
+**/build/
+
+# Local pipeline outputs
+outputs/
+
+# Local handwritten notes (already published downsampled at
+# github.com/Vandamnson/Notes-for-Text-studies); originals are 100+ MB
+# each and would blow past GitHub's single-file size limit.
+Dummit Foote notes/
+
+# Editor / OS noise
+*.swp
+.vscode/
+.idea/
